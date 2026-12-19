@@ -128,7 +128,10 @@ def main() -> None:
     tr_loader = DataLoader(DRDataset(tr_idx, train_tf), batch_size=args.batch_size, shuffle=True, num_workers=2, pin_memory=(device.type == "cuda"))
     val_loader = DataLoader(DRDataset(val_idx, eval_tf), batch_size=args.batch_size, shuffle=False, num_workers=2)
 
-    model = timm.create_model(args.backbone, pretrained=True, num_classes=5).to(device)
+    extra_kwargs = {}
+    if "vit_" in args.backbone or "swin_" in args.backbone:
+        extra_kwargs["img_size"] = args.img_size
+    model = timm.create_model(args.backbone, pretrained=True, num_classes=5, **extra_kwargs).to(device)
     criterion = nn.CrossEntropyLoss(weight=torch.tensor(cls_weights, device=device), label_smoothing=0.05)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-2)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)

@@ -55,7 +55,10 @@ def main() -> None:
     device = torch.device(
         "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
     )
-    model = timm.create_model(args.backbone, pretrained=False, num_classes=5)
+    extra_kwargs = {}
+    if "vit_" in args.backbone or "swin_" in args.backbone:
+        extra_kwargs["img_size"] = args.img_size
+    model = timm.create_model(args.backbone, pretrained=False, num_classes=5, **extra_kwargs)
     state = torch.load(args.checkpoint, map_location="cpu")
     model.load_state_dict(state["model"] if "model" in state else state, strict=True)
     model.to(device).eval()
