@@ -2,39 +2,56 @@
 
 **Unsupervised Dual-Shift Ordinal Mondrian Conformal Risk Control for Safe Cross-Clinic Diabetic Retinopathy Screening**
 
-Solo MCA Capstone Project (VIT Chennai · Final Semester) · Target: *IEEE Access* (Alternative SCIE/Scopus: *Biomedical Signal Processing and Control* / *Computers in Biology and Medicine*).
+Individual MCA Capstone Project (VIT Chennai · SCOPE · `PAMCA699` Dissertation-II).
 
 ## Repository Layout
 ```text
-├── configs/default.yaml              # Experiment & conformal hyperparameters
+├── configs/default.yaml                      # Experiment & conformal hyperparameters
 ├── docs/
-│   ├── PROPOSAL_SYNOPSIS.md          # VIT Chennai Review-0 / guide synopsis
-│   └── LITERATURE_MATRIX.md          # Verified late-2026 anchor papers (TAAFT/arXiv)
+│   ├── PROPOSAL_SYNOPSIS.md                  # Problem formulation & research plan
+│   ├── LITERATURE_MATRIX.md                  # Verified papers in ASA style
+│   └── PAMCA699_CHECKLIST.md                 # Course milestones & checklist
+├── notebooks/
+│   └── DUAL_OCRC_Kaggle_Master.ipynb         # End-to-end Kaggle GPU training & export notebook
 ├── scripts/
-│   ├── kaggle_extract_embeddings.py  # Kaggle GPU exporter -> compact .npz files
-│   └── run_synthetic_demo.py         # Fast local CPU smoke test (synthetic shift only)
+│   ├── prepare_datasets.py                   # Harmonize EyePACS, APTOS, IDRiD, Messidor-2 & DDR CSVs
+│   ├── train_backbone.py                     # Fine-tune ConvNeXt-Tiny, Swin-Tiny, DINOv2-Small (timm)
+│   ├── train_quality_gate.py                 # Train DDR binary gradability gate (MobileNetV3)
+│   ├── kaggle_extract_embeddings.py          # Export compact .npz (embeddings, logits, quality)
+│   ├── run_benchmark.py                      # Full benchmark, ablations, stress tests & 6 figures
+│   └── run_synthetic_demo.py                 # Fast synthetic smoke check
 ├── src/dual_ocrc/
-│   ├── shifts.py                     # Out-of-fold density ratio w(x), ESS, EM label-shift priors
-│   ├── conformal.py                  # LAC, APS, Mondrian, Ordinal CP, DUAL-OCRC & 3-tier triage
-│   └── metrics.py                    # Coverage, worst-class, FNR, workload, Wilcoxon & bootstrap CIs
+│   ├── shifts.py                             # OOF density-ratio w(x), domain AUC, ESS, EM & BBSE
+│   ├── conformal.py                          # Softmax, Temp Scaling, LAC, APS, Ordinal, LMO-CPS, Macro CRC, DUAL-OCRC
+│   ├── data.py                               # Validated .npz loader, Ben Graham prep, corruptions, simulator
+│   ├── metrics.py                            # Coverage, gaps, fragmentation, FNR, ECE, QWK, Wilcoxon & CIs
+│   ├── experiments.py                        # Repeated cross-clinic benchmark, ablations & stress sweeps
+│   └── plotting.py                           # 300 DPI PDF + PNG publication figure suite (6 figures)
 └── tests/
-    └── test_dual_ocrc.py             # Unit tests for mathematical & routing invariants
+    └── test_dual_ocrc.py                     # 10 unit & end-to-end integration tests
 ```
 
-## Quick Start (MacBook Air M4)
+## Quick Start (Local)
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 
-# Run unit tests
+# Run full unit & integration test suite
 python3 -m unittest discover -s tests -v
 
-# Run synthetic cross-clinic shift smoke test (NOT real dataset results)
-python3 scripts/run_synthetic_demo.py
+# Run full end-to-end synthetic verification (tables + 6 PDF/PNG figures)
+python3 scripts/run_benchmark.py --mode synthetic --out-dir outputs/synthetic_check
 ```
 
-## Data Workflow (Keeps Local SSD Under ~6 GB)
-1. Run `scripts/kaggle_extract_embeddings.py` on **Kaggle Notebooks (GPU)** across EyePACS, APTOS 2019, IDRiD, Messidor-2, and DDR.
-2. Download only the compact `.npz` files (`embeddings`, `logits`, `labels`, `quality_scores`) into `artifacts/`.
-3. Run all conformal baselines, **DUAL-OCRC**, ablations, and statistical tests locally on your MacBook Air M4 CPU in seconds.
+## Running on Real Multi-Country DR Cohorts
+1. Open [`notebooks/DUAL_OCRC_Kaggle_Master.ipynb`](notebooks/DUAL_OCRC_Kaggle_Master.ipynb) on **Kaggle (GPU T4/P100)** and attach **EyePACS**, **APTOS 2019**, **DDR**, **Messidor-2**, and **IDRiD**.
+2. Run all cells to train the 3 open `timm` backbones + DDR quality gate and export compact `.npz` files into `artifacts/`.
+3. Run the full real-data suite locally on MacBook Air M4:
+```bash
+python3 scripts/run_benchmark.py --mode real \
+    --source artifacts/eyepacs_cal_convnext_tiny.npz \
+    --targets artifacts/aptos_convnext_tiny.npz artifacts/idrid_convnext_tiny.npz \
+              artifacts/messidor2_convnext_tiny.npz artifacts/ddr_convnext_tiny.npz \
+    --out-dir outputs/real_convnext_tiny
+```

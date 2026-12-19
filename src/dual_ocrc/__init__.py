@@ -1,39 +1,85 @@
 """DUAL-OCRC: Unsupervised Dual-Shift Ordinal Mondrian Conformal Risk Control."""
 
 from .conformal import (
+    DualOCRC,
+    LMOCPS,
+    MacroMondrianCRC,
+    SoftmaxBaseline,
+    SplitConformal,
     TriageDecision,
     compute_aps_scores,
     compute_lac_scores,
+    compute_lmo_cps_scores,
     compute_ordinal_scores,
-    DualOCRC,
-    SplitConformal,
     route_clinical_triage,
     weighted_quantile,
 )
+from .data import (
+    CohortData,
+    apply_synthetic_degradation,
+    ben_graham_preprocess,
+    load_cohort_npz,
+    simulate_clinic_cohort,
+)
+from .experiments import (
+    run_ablation_study,
+    run_batch_size_sweep,
+    run_cross_clinic_benchmark,
+    run_prevalence_sweep,
+    run_quality_threshold_sweep,
+)
 from .metrics import (
     bootstrap_ci,
+    count_gap_violations,
     evaluate_prediction_sets,
+    expected_calibration_error,
+    fragmentation_rate,
     paired_wilcoxon,
+    quadratic_weighted_kappa,
 )
+from .plotting import generate_all_figures
 from .shifts import (
     effective_sample_size,
     estimate_covariate_weights,
+    estimate_domain_auc,
+    estimate_target_priors_bbse,
     estimate_target_priors_em,
 )
 
 __all__ = [
+    "CohortData",
     "DualOCRC",
+    "LMOCPS",
+    "MacroMondrianCRC",
+    "SoftmaxBaseline",
     "SplitConformal",
     "TriageDecision",
+    "apply_synthetic_degradation",
+    "ben_graham_preprocess",
     "bootstrap_ci",
     "compute_aps_scores",
     "compute_lac_scores",
+    "compute_lmo_cps_scores",
     "compute_ordinal_scores",
+    "count_gap_violations",
     "effective_sample_size",
     "estimate_covariate_weights",
+    "estimate_domain_auc",
+    "estimate_target_priors_bbse",
     "estimate_target_priors_em",
     "evaluate_prediction_sets",
+    "expected_calibration_error",
+    "fragmentation_rate",
+    "generate_all_figures",
+    "load_cohort_npz",
     "paired_wilcoxon",
+    "quadratic_weighted_kappa",
     "route_clinical_triage",
+    "run_ablation_study",
+    "run_batch_size_sweep",
+    "run_cross_clinic_benchmark",
+    "run_prevalence_sweep",
+    "run_quality_threshold_sweep",
+    "simulate_clinic_cohort",
     "weighted_quantile",
 ]
