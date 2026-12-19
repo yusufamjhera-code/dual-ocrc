@@ -1,0 +1,26 @@
+seed: 42
+num_classes: 5
+referable_threshold: 2  # Grades >= 2 (Moderate, Severe, Proliferative) are referable DR
+
+conformal:
+  alpha_default: 0.10
+  # Asymmetric class risk budgets: tighter miscoverage for referable / sight-threatening DR
+  alpha_per_class: [0.12, 0.12, 0.08, 0.05, 0.05]
+  upward_risk_bias: 1.35  # Favors expanding borderline intervals upward toward referable DR
+  mondrian_shrinkage_lambda: 20.0
+
+shift:
+  domain_clf_c: 1.0
+  weight_clip_min: 0.2
+  weight_clip_max: 5.0
+  n_splits_oof: 5
+  em_max_iter: 100
+  em_tol: 1.0e-6
+
+quality_gate:
+  min_gradability_score: 0.50  # Images below this are always deferred for doctor review / re-capture
+
+evaluation:
+  n_repeats: 10
+  bootstrap_resamples: 1000
+  target_batch_sizes: [50, 100, 250, 500, 1000]
