@@ -6,40 +6,43 @@
 - **IDRiD (India · Target 2):** 413 scans (`{0: 134, 1: 20, 2: 136, 3: 74, 4: 49}`).
 - **DDR (China · Target 3):** 12,522 scans (`{0: 6266, 1: 630, 2: 4477, 3: 236, 4: 913}`).
 
-## Backbone Training Summary (Kaggle Dual-T4, 10 Epochs)
-- `convnext_tiny`: `best_val_qwk = 0.6810` (target QWK post-debias: **0.869** APTOS, **0.783** IDRiD, **0.631** DDR / raw **0.719**).
-- `swin_tiny_patch4_window7_224`: `best_val_qwk = 0.6889` (target QWK post-debias: **0.872** APTOS, **0.815** IDRiD, **0.657** DDR / raw **0.725**).
-- `vit_small_patch14_dinov2.lvd142m`: `best_val_qwk = 0.1474` *(failure-mode finding: `lr=2e-4` without warmup destabilized ViT fine-tuning; fixed in `train_backbone.py` with `lr=2e-5` + linear warmup default for optional re-run)*.
+## Backbone Training Summary (Kaggle Dual-T4, 25-Epoch Schedule w/ Early Stopping Patience 6)
+- `convnext_tiny`: `best_val_qwk = 0.7517` (peak ep **14** / ran 20 ep; target QWK post-debias: **0.856** APTOS (raw 0.848), **0.777** IDRiD (raw 0.815), **0.688** DDR (raw 0.739)).
+- `swin_tiny_patch4_window7_224`: `best_val_qwk = 0.7661` (peak ep **12** / ran 18 ep; target QWK post-debias: **0.887** APTOS (raw 0.847), **0.814** IDRiD (raw 0.763), **0.739** DDR (raw 0.773)).
+- `vit_small_patch14_dinov2.lvd142m`: `best_val_qwk = 0.7026` (peak ep **20** / ran 25 ep; target QWK post-debias: **0.867** APTOS (raw 0.831), **0.760** IDRiD (raw 0.731), **0.715** DDR (raw 0.724)).
 - `quality_gate` (`mobilenetv3_small_100`): `mode = synthetic_degradation` (no real `label=-1` in `mariaherrerot/ddrdataset`; `val_auc = 1.000` on clean vs. severe blur/darkness/noise — flagged explicitly as synthetic degradation gate).
 
-## Mean Across All 6 Source-Debiased Cross-Clinic Transfers (`ConvNeXt-Tiny` & `Swin-Tiny` × `APTOS`, `IDRiD`, `DDR`)
+## Mean Across All 9 Source-Debiased Cross-Clinic Transfers (`ConvNeXt-Tiny`, `Swin-Tiny`, `DINOv2-Small` × `APTOS`, `IDRiD`, `DDR`)
 
 | Method | Marginal Cov | Macro Cov | Worst-Class Cov | Avg Set Size | Gap % | Ref. FNR | Workload Saved |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Macro Mondrian CRC** | 0.955 | 0.916 | 0.728 | 3.03 | 14.2% | 0.002 | 30.3% |
-| **Temp Scaling** | 0.929 | 0.857 | 0.551 | 2.39 | 20.3% | 0.032 | 63.1% |
-| **Softmax** | 0.929 | 0.856 | 0.545 | 2.37 | 20.7% | 0.032 | 63.3% |
-| **DUAL-OCRC (Ours)** | 0.920 | 0.906 | 0.720 | 2.68 | 0.0% | 0.033 | 58.6% |
-| **Split CP (LAC)** | 0.902 | 0.779 | 0.237 | 1.99 | 20.7% | 0.040 | 69.0% |
-| **Weighted Ordinal CP** | 0.898 | 0.875 | 0.672 | 2.42 | 0.0% | 0.094 | 72.6% |
-| **Ordinal CP (M=1)** | 0.882 | 0.854 | 0.629 | 2.31 | 0.0% | 0.108 | 77.1% |
-| **Vanilla Mondrian** | 0.879 | 0.860 | 0.572 | 2.58 | 4.4% | 0.011 | 56.2% |
-| **Split CP (APS)** | 0.872 | 0.731 | 0.250 | 1.94 | 33.0% | 0.036 | 65.7% |
-| **LMO-CPS (M=2)** | 0.870 | 0.730 | 0.256 | 1.96 | 31.0% | 0.036 | 66.6% |
+| **Macro Mondrian CRC** | 0.946 | 0.897 | 0.685 | 3.07 | 20.5% | 0.001 | 24.2% |
+| **DUAL-OCRC (Ours)** | 0.896 | 0.885 | 0.695 | 2.74 | 0.0% | 0.020 | 51.5% |
+| **Temp Scaling** | 0.878 | 0.780 | 0.447 | 1.96 | 14.3% | 0.034 | 74.8% |
+| **Softmax** | 0.877 | 0.778 | 0.441 | 1.95 | 14.3% | 0.034 | 75.0% |
+| **Weighted Ordinal CP** | 0.868 | 0.839 | 0.618 | 2.31 | 0.0% | 0.072 | 72.5% |
+| **Vanilla Mondrian** | 0.856 | 0.849 | 0.569 | 2.74 | 29.7% | 0.008 | 58.4% |
+| **Split CP (LAC)** | 0.838 | 0.708 | 0.293 | 1.59 | 11.3% | 0.050 | 83.5% |
+| **Ordinal CP (M=1)** | 0.808 | 0.776 | 0.532 | 1.97 | 0.0% | 0.093 | 82.4% |
+| **Split CP (APS)** | 0.794 | 0.688 | 0.351 | 1.68 | 19.5% | 0.050 | 79.1% |
+| **LMO-CPS (M=2)** | 0.794 | 0.690 | 0.356 | 1.69 | 18.6% | 0.051 | 79.2% |
 
 ## Source-Only Logit Debiasing Impact (`DUAL-OCRC`, Zero Target Labels)
 
 | Backbone | Target | QWK (Raw → Debiased) | EM L1 Err (Raw → Debiased) | Marginal Cov | Worst-Class Cov | Set Size | Workload Saved |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| ConvNeXt-Tiny | APTOS 2019 (India) | 0.822 → **0.869** | 1.733 → **1.194** | 0.805 → **0.919** | 0.214 → **0.502** | 2.99 → **2.70** | 48.0% → **63.4%** |
-| ConvNeXt-Tiny | IDRiD (India) | 0.769 → **0.783** | 1.536 → **1.147** | 0.888 → **0.939** | 0.785 → **0.872** | 3.02 → **2.75** | 55.2% → **69.5%** |
-| ConvNeXt-Tiny | DDR (China) | 0.719 → **0.631** | 1.816 → **0.292** | 0.920 → **0.934** | 0.890 → **0.736** | 3.41 → **2.68** | 29.1% → **44.7%** |
-| Swin-Tiny | APTOS 2019 (India) | 0.821 → **0.872** | 1.733 → **1.202** | 0.780 → **0.898** | 0.171 → **0.589** | 2.87 → **2.63** | 48.5% → **62.3%** |
-| Swin-Tiny | IDRiD (India) | 0.782 → **0.815** | 1.404 → **1.400** | 0.839 → **0.908** | 0.748 → **0.854** | 2.77 → **2.69** | 58.0% → **66.2%** |
-| Swin-Tiny | DDR (China) | 0.725 → **0.657** | 1.816 → **0.460** | 0.913 → **0.924** | 0.772 → **0.766** | 3.18 → **2.65** | 29.4% → **45.5%** |
+| ConvNeXt-Tiny | APTOS 2019 (India) | 0.848 → **0.856** | 1.733 → **1.086** | 0.774 → **0.871** | 0.205 → **0.506** | 3.18 → **2.54** | 48.1% → **64.8%** |
+| ConvNeXt-Tiny | IDRiD (India) | 0.815 → **0.777** | 1.562 → **1.373** | 0.868 → **0.902** | 0.748 → **0.829** | 3.04 → **2.65** | 59.5% → **68.0%** |
+| ConvNeXt-Tiny | DDR (China) | 0.739 → **0.688** | 1.816 → **1.159** | 0.847 → **0.917** | 0.821 → **0.720** | 3.41 → **2.55** | 31.5% → **50.9%** |
+| Swin-Tiny | APTOS 2019 (India) | 0.847 → **0.887** | 1.733 → **1.298** | 0.776 → **0.907** | 0.167 → **0.472** | 3.16 → **2.75** | 49.0% → **47.1%** |
+| Swin-Tiny | IDRiD (India) | 0.763 → **0.814** | 1.561 → **1.473** | 0.846 → **0.942** | 0.747 → **0.866** | 2.98 → **2.85** | 62.4% → **52.3%** |
+| Swin-Tiny | DDR (China) | 0.773 → **0.739** | 1.816 → **0.846** | 0.861 → **0.919** | 0.823 → **0.799** | 3.36 → **2.53** | 31.4% → **47.7%** |
+| DINOv2-Small | APTOS 2019 (India) | 0.831 → **0.867** | 1.733 → **1.167** | 0.800 → **0.860** | 0.195 → **0.538** | 3.27 → **2.94** | 48.7% → **45.0%** |
+| DINOv2-Small | IDRiD (India) | 0.731 → **0.760** | 1.404 → **1.404** | 0.831 → **0.861** | 0.598 → **0.719** | 3.07 → **3.03** | 67.2% → **55.3%** |
+| DINOv2-Small | DDR (China) | 0.724 → **0.715** | 1.816 → **1.421** | 0.849 → **0.883** | 0.823 → **0.812** | 3.39 → **2.82** | 31.3% → **32.7%** |
 
 ## Key Peer-Review Takeaways
-1. **0.0% Disjoint Gap Violations** on every single transfer (`DUAL-OCRC`), vs. **10.3%–16.5%** for `Macro Mondrian CRC` and **24.9%–35.8%** for `LMO-CPS (M=2)`.
-2. **Dramatically safer & more efficient than SOTA:** On average across all 6 transfers, `DUAL-OCRC` achieves **92.0% marginal coverage**, **90.6% macro coverage**, and **3.3% referable-DR FNR** while saving **58.6% of ophthalmologist workload** (nearly double `Macro Mondrian CRC`'s **30.3%** workload savings, and **3× lower FNR** than `Weighted Ordinal CP`'s **9.4%** and `Ordinal CP`'s **10.8%**).
-3. **Post-hoc source logit debiasing** (`logits - log(cls_weights) + T*`) restores near-perfect calibration (`T* = 0.90–0.94`), boosts Indian cohort QWK up to **0.872**, cuts `DDR` EM prior error by **4×–6×**, and shrinks prediction sets simultaneously — without touching a single target label.
-4. **Honest limitations logged for the paper:** (a) `APTOS` Grade 1 (`Mild DR`) exhibits substantial inter-rater/protocol shift relative to `EyePACS`; (b) `DINOv2-Small` underfit at `lr=2e-4` without warmup (fixed in repo); (c) `mariaherrerot/ddrdataset` excludes real ungradable scans, so the current quality gate uses synthetic degradation (swappable to real specialist labels when Messidor-2 images are attached).
+1. **0.0% Disjoint Gap Violations** on every single transfer (`DUAL-OCRC`: **0.0%**), vs. **20.5%** for `Macro Mondrian CRC` and **18.6%** for `LMO-CPS (M=2)`.
+2. **Consistent safety & efficiency across all 3 architecture families (9 transfers):** On average, `DUAL-OCRC` achieves **89.6% marginal coverage**, **88.5% macro coverage**, **69.5% worst-class coverage**, and **2.0% referable-DR FNR** while saving **51.5% of ophthalmologist workload** (vs. `Macro Mondrian CRC` **24.2%** workload saved, `Weighted Ordinal CP` **7.2%** FNR, and `Ordinal CP` **9.3%** FNR).
+3. **Post-hoc source logit debiasing** (`logits - log(cls_weights) + T*`) removes class-weight bias without touching a single target label, cutting `DDR` EM prior error by **1.3×–2.1×** and shifting debiased EM L1 error to **0.846–1.473** across all 9 transfers.
+4. **Honest limitations logged for the paper:** (a) `APTOS` Grade 1 (`Mild DR`) exhibits substantial inter-rater/protocol shift relative to `EyePACS`; (b) raw weighted-CE logits achieve higher point-prediction QWK on `DDR` than debiased logits; (c) under simultaneous covariate + label shift (dual shift), Saerens, Latinne, and Decaestecker (2002) EM diverges on rare classes (`EM L1 = 0.846–1.473`) whereas source-debiased mean posteriors stay much closer to true target priors (`L1 = 0.215–0.315`), confirming why `DUAL-OCRC` does not rely on EM fixed-point amplification; (d) `mariaherrerot/ddrdataset` excludes real ungradable scans, so the current quality gate uses synthetic degradation (swappable to real specialist labels when Messidor-2 images are attached).

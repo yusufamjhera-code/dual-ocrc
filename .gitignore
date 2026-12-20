@@ -6,7 +6,7 @@ __pycache__/
 .DS_Store
 artifacts/*.npz
 artifacts/*.pt
-dual_ocrc_artifacts.zip
+*.zip
 data/raw/
 data/manifests/*.csv
 runs/*/*.pt
