@@ -51,7 +51,7 @@ Zhang, Ziyang, Juming Xiong, Yanfan Zhu, Yuechen Yang, Junchao Zhu, Zhengyi Lu, 
 
 ---
 
-*(Progress: **12 / 20+ verified papers** complete for Review I — add **8+ more** reputed journal papers in strict ASA style before **Review II on Jan 25, 2027**.)*
+*(Verified references logged: **12** foundational & late-2026 anchor papers in strict ASA style.)*
 
 ## Expansion Template (ASA Style)
 | ASA In-Text Citation | Title | Venue | Source ID / DOI | Core Contribution | Gap Addressed by DUAL-OCRC |

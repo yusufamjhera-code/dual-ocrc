@@ -11,3 +11,10 @@ data/raw/
 data/manifests/*.csv
 runs/*/*.pt
 *.log
+
+# Local academic / review materials (kept locally, not pushed to GitHub)
+Review_*.pptx
+assets/review1/
+scripts/generate_review*_ppt.py
+docs/PAMCA699_CHECKLIST.md
+docs/PROPOSAL_SYNOPSIS.md

@@ -2,15 +2,14 @@
 
 **Unsupervised Dual-Shift Ordinal Mondrian Conformal Risk Control for Safe Cross-Clinic Diabetic Retinopathy Screening**
 
-Individual MCA Capstone Project (VIT Chennai · SCOPE · `PAMCA699` Dissertation-II).
+A reproducible research framework combining contiguous ordinal conformal intervals, minority-class Mondrian calibration with ESS shrinkage, unsupervised covariate-shift importance weighting, source-only post-hoc logit debiasing, and quality-gated 3-tier clinical triage across multi-country retinal fundus cohorts (**EyePACS**, **APTOS 2019**, **IDRiD**, **DDR**).
 
 ## Repository Layout
 ```text
 ├── configs/default.yaml                      # Experiment & conformal hyperparameters
 ├── docs/
-│   ├── PROPOSAL_SYNOPSIS.md                  # Problem formulation & research plan
-│   ├── LITERATURE_MATRIX.md                  # Verified papers in ASA style
-│   └── PAMCA699_CHECKLIST.md                 # Course milestones & checklist
+│   └── LITERATURE_MATRIX.md                  # Verified literature matrix (ASA style)
+├── outputs/master_results/                   # Aggregated real cross-clinic tables, summary & figures
 ├── notebooks/
 │   └── DUAL_OCRC_Kaggle_Master.ipynb         # End-to-end Kaggle GPU training & export notebook
 ├── scripts/
