@@ -25,10 +25,12 @@ def parse_args() -> argparse.Namespace:
         default="convnext_tiny",
         choices=["convnext_tiny", "swin_tiny_patch4_window7_224", "vit_small_patch14_dinov2.lvd142m"],
     )
-    p.add_argument("--epochs", type=int, default=12)
-    p.add_argument("--batch-size", type=int, default=32)
-    p.add_argument("--lr", type=float, default=None, help="Defaults to 2e-5 for DINOv2/ViT and 2e-4 for CNN/Swin")
-    p.add_argument("--warmup-epochs", type=int, default=1, help="Linear warmup epochs before cosine decay")
+    p.add_argument("--epochs", type=int, default=25)
+    p.add_argument("--batch-size", type=int, default=64)
+    p.add_argument("--lr", type=float, default=None, help="Defaults: 2e-5 (DINOv2/ViT), 1e-4 (Swin), 1.5e-4 (ConvNeXt)")
+    p.add_argument("--warmup-epochs", type=int, default=2, help="Linear warmup epochs before cosine decay")
+    p.add_argument("--patience", type=int, default=6, help="Early-stopping patience on val QWK (0 disables)")
+    p.add_argument("--grad-clip", type=float, default=1.0, help="Max gradient norm clipping (0 disables)")
     p.add_argument("--img-size", type=int, default=224)
     p.add_argument("--cal-frac", type=float, default=0.15)
     p.add_argument("--val-frac", type=float, default=0.10)
@@ -134,8 +136,16 @@ def main() -> None:
         extra_kwargs["img_size"] = args.img_size
     model = timm.create_model(args.backbone, pretrained=True, num_classes=5, **extra_kwargs).to(device)
     criterion = nn.CrossEntropyLoss(weight=torch.tensor(cls_weights, device=device), label_smoothing=0.05)
-    lr = args.lr if args.lr is not None else (2e-5 if "dinov2" in args.backbone or "vit_" in args.backbone else 2e-4)
+    if args.lr is not None:
+        lr = args.lr
+    elif "dinov2" in args.backbone or "vit_" in args.backbone:
+        lr = 2e-5
+    elif "swin_" in args.backbone:
+        lr = 1e-4
+    else:
+        lr = 1.5e-4
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-2)
+    print(f"Training {args.backbone} | lr={lr:.1e} | epochs={args.epochs} | warmup={args.warmup_epochs} | patience={args.patience} | grad_clip={args.grad_clip}")
     warmup = max(0, min(args.warmup_epochs, args.epochs - 1))
     if warmup > 0:
         sched_w = torch.optim.lr_scheduler.LinearLR(optimizer, start_factor=0.1, total_iters=warmup)
@@ -146,6 +156,7 @@ def main() -> None:
     scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda"))
 
     best_qwk = -1.0
+    stale_epochs = 0
     history = []
     for epoch in range(1, args.epochs + 1):
         model.train()
@@ -157,6 +168,9 @@ def main() -> None:
                 logits = model(x)
                 loss = criterion(logits, y)
             scaler.scale(loss).backward()
+            if args.grad_clip > 0:
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
             scaler.step(optimizer)
             scaler.update()
             tr_loss += float(loss.item()) * x.size(0)
@@ -171,11 +185,18 @@ def main() -> None:
                 preds.extend(logits.argmax(dim=1).cpu().tolist())
                 trues.extend(y.tolist())
         qwk = float(cohen_kappa_score(trues, preds, weights="quadratic"))
-        history.append({"epoch": epoch, "train_loss": tr_loss, "val_qwk": qwk})
-        print(f"Epoch {epoch:02d}/{args.epochs} | train_loss={tr_loss:.4f} | val_qwk={qwk:.4f}")
-        if qwk > best_qwk:
+        cur_lr = float(optimizer.param_groups[0]["lr"])
+        history.append({"epoch": epoch, "train_loss": tr_loss, "val_qwk": qwk, "lr": cur_lr})
+        print(f"Epoch {epoch:02d}/{args.epochs} | lr={cur_lr:.2e} | train_loss={tr_loss:.4f} | val_qwk={qwk:.4f}")
+        if qwk > best_qwk + 1e-4:
             best_qwk = qwk
-            torch.save({"model": model.state_dict(), "backbone": args.backbone, "val_qwk": qwk}, out_dir / "best.pt")
+            stale_epochs = 0
+            torch.save({"model": model.state_dict(), "backbone": args.backbone, "val_qwk": qwk, "epoch": epoch}, out_dir / "best.pt")
+        else:
+            stale_epochs += 1
+            if args.patience > 0 and stale_epochs >= args.patience:
+                print(f"Early stopping triggered at epoch {epoch} (no val QWK gain for {args.patience} epochs).")
+                break
 
     with open(out_dir / "metrics.json", "w", encoding="utf-8") as f:
         json.dump({"backbone": args.backbone, "best_val_qwk": best_qwk, "history": history}, f, indent=2)
