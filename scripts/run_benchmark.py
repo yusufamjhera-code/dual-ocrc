@@ -44,6 +44,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out-dir", type=str, default="outputs/synthetic_check")
     p.add_argument("--n-repeats", type=int, default=10)
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--debias-source-csv", type=str, default=None, help="Source train manifest CSV to compute capped class weights for post-hoc logit debiasing (zero target labels)")
+    p.add_argument("--source-temp-scale", action="store_true", help="Fit source-only temperature T* after debiasing")
     return p.parse_args()
 
 
@@ -80,6 +82,9 @@ def _run_pair(source, target, out_dir: Path, *, n_repeats: int, seed: int, tag: 
 
 
 def main() -> None:
+    from dual_ocrc import apply_source_logit_debiasing, compute_capped_class_weights  # noqa: E402
+    import pandas as pd  # noqa: E402
+
     args = parse_args()
     out_root = Path(args.out_dir)
 
@@ -108,9 +113,23 @@ def main() -> None:
     else:
         if not args.source or not args.targets:
             raise SystemExit("--mode real requires --source and --targets")
-        src = load_cohort_npz(args.source)
+        src_base = load_cohort_npz(args.source)
+        cls_w = None
+        if args.debias_source_csv:
+            df_src = pd.read_csv(args.debias_source_csv)
+            y_src_all = df_src["label"].to_numpy(dtype=int)
+            y_src_all = y_src_all[y_src_all >= 0]
+            cls_w = compute_capped_class_weights(y_src_all, num_classes=src_base.probs.shape[1])
+            print(f"[debias] Source class weights: {np.round(cls_w, 3)}")
         for t_path in args.targets:
-            tgt = load_cohort_npz(t_path)
+            tgt_base = load_cohort_npz(t_path)
+            if cls_w is not None:
+                src, tgt, t_star = apply_source_logit_debiasing(
+                    src_base, tgt_base, cls_w, temperature_scale=args.source_temp_scale
+                )
+                print(f"[debias] Applied source-only logit debiasing (T*={t_star:.3f}) for {src.name} -> {tgt.name}")
+            else:
+                src, tgt = src_base, tgt_base
             _run_pair(src, tgt, out_root / f"{src.name}_to_{tgt.name}", n_repeats=args.n_repeats, seed=args.seed, tag=tgt.name)
 
 

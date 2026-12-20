@@ -27,7 +27,8 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--epochs", type=int, default=12)
     p.add_argument("--batch-size", type=int, default=32)
-    p.add_argument("--lr", type=float, default=2e-4)
+    p.add_argument("--lr", type=float, default=None, help="Defaults to 2e-5 for DINOv2/ViT and 2e-4 for CNN/Swin")
+    p.add_argument("--warmup-epochs", type=int, default=1, help="Linear warmup epochs before cosine decay")
     p.add_argument("--img-size", type=int, default=224)
     p.add_argument("--cal-frac", type=float, default=0.15)
     p.add_argument("--val-frac", type=float, default=0.10)
@@ -133,8 +134,15 @@ def main() -> None:
         extra_kwargs["img_size"] = args.img_size
     model = timm.create_model(args.backbone, pretrained=True, num_classes=5, **extra_kwargs).to(device)
     criterion = nn.CrossEntropyLoss(weight=torch.tensor(cls_weights, device=device), label_smoothing=0.05)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-2)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
+    lr = args.lr if args.lr is not None else (2e-5 if "dinov2" in args.backbone or "vit_" in args.backbone else 2e-4)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-2)
+    warmup = max(0, min(args.warmup_epochs, args.epochs - 1))
+    if warmup > 0:
+        sched_w = torch.optim.lr_scheduler.LinearLR(optimizer, start_factor=0.1, total_iters=warmup)
+        sched_c = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs - warmup)
+        scheduler = torch.optim.lr_scheduler.SequentialLR(optimizer, schedulers=[sched_w, sched_c], milestones=[warmup])
+    else:
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda"))
 
     best_qwk = -1.0

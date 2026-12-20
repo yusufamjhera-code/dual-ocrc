@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import cv2
 import numpy as np
+from scipy.optimize import minimize_scalar
 from scipy.special import softmax
 
 
@@ -161,3 +162,39 @@ def simulate_clinic_cohort(
         quality_scores=quality,
         image_ids=ids,
     )
+
+
+def compute_capped_class_weights(labels: np.ndarray, *, num_classes: int = 5, w_min: float = 0.5, w_max: float = 8.0) -> np.ndarray:
+    """Compute the same capped inverse-frequency class weights used in train_backbone.py."""
+    counts = np.bincount(np.asarray(labels, dtype=int), minlength=num_classes).astype(np.float64)
+    return np.clip(counts.sum() / (float(num_classes) * np.maximum(counts, 1.0)), w_min, w_max)
+
+
+def apply_source_logit_debiasing(
+    source: CohortData,
+    target: CohortData,
+    class_weights: np.ndarray,
+    *,
+    temperature_scale: bool = True,
+) -> tuple[CohortData, CohortData, float]:
+    """Remove training-time class-weight logit bias strictly using source knowledge.
+
+    Subtracts log(class_weights) from both source and target logits (post-hoc logit
+    adjustment; zero target labels touched), then optionally fits scalar temperature T*
+    by minimizing NLL on the source calibration split only.
+    """
+    log_w = np.log(np.clip(np.asarray(class_weights, dtype=np.float64), 1e-12, None))
+    src_logits = source.logits - log_w[None, :]
+    tgt_logits = target.logits - log_w[None, :]
+    t_star = 1.0
+    if temperature_scale:
+        y_src = source.labels
+
+        def nll(temp: float) -> float:
+            p = softmax(src_logits / temp, axis=1)
+            return float(-np.mean(np.log(np.clip(p[np.arange(len(y_src)), y_src], 1e-12, 1.0))))
+
+        t_star = float(minimize_scalar(nll, bounds=(0.15, 8.0), method="bounded").x)
+    src_adj = replace(source, logits=src_logits / t_star, probs=softmax(src_logits / t_star, axis=1))
+    tgt_adj = replace(target, logits=tgt_logits / t_star, probs=softmax(tgt_logits / t_star, axis=1))
+    return src_adj, tgt_adj, t_star

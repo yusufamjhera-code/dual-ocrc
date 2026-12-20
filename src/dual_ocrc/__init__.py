@@ -16,8 +16,10 @@ from .conformal import (
 )
 from .data import (
     CohortData,
+    apply_source_logit_debiasing,
     apply_synthetic_degradation,
     ben_graham_preprocess,
+    compute_capped_class_weights,
     load_cohort_npz,
     simulate_clinic_cohort,
 )
@@ -54,10 +56,12 @@ __all__ = [
     "SoftmaxBaseline",
     "SplitConformal",
     "TriageDecision",
+    "apply_source_logit_debiasing",
     "apply_synthetic_degradation",
     "ben_graham_preprocess",
     "bootstrap_ci",
     "compute_aps_scores",
+    "compute_capped_class_weights",
     "compute_lac_scores",
     "compute_lmo_cps_scores",
     "compute_ordinal_scores",

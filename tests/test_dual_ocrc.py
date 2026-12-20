@@ -18,9 +18,11 @@ from dual_ocrc import (  # noqa: E402
     SoftmaxBaseline,
     SplitConformal,
     TriageDecision,
+    apply_source_logit_debiasing,
     apply_synthetic_degradation,
     ben_graham_preprocess,
     bootstrap_ci,
+    compute_capped_class_weights,
     compute_lmo_cps_scores,
     compute_ordinal_scores,
     count_gap_violations,
@@ -179,6 +181,16 @@ class TestDualOCRC(unittest.TestCase):
         deg = apply_synthetic_degradation(pp, blur_sigma=1.5, brightness=0.7, noise_std=5.0)
         self.assertEqual(pp.shape, (64, 64, 3))
         self.assertEqual(deg.shape, (64, 64, 3))
+
+    def test_source_logit_debiasing(self) -> None:
+        src = simulate_clinic_cohort("s", 300, np.array([0.6, 0.1, 0.15, 0.08, 0.07]), shift_vec=np.zeros(16), noise_scale=0.9, ungradable_frac=0.0, seed=3)
+        tgt = simulate_clinic_cohort("t", 150, np.array([0.4, 0.15, 0.2, 0.15, 0.1]), shift_vec=np.zeros(16), noise_scale=1.0, ungradable_frac=0.0, seed=4)
+        cw = compute_capped_class_weights(src.labels, num_classes=5)
+        self.assertTrue(np.all(cw >= 0.5) and np.all(cw <= 8.0))
+        src_d, tgt_d, t_star = apply_source_logit_debiasing(src, tgt, cw, temperature_scale=True)
+        self.assertTrue(0.15 <= t_star <= 8.0)
+        self.assertAlmostEqual(float(src_d.probs.sum(axis=1).mean()), 1.0, places=6)
+        self.assertAlmostEqual(float(tgt_d.probs.sum(axis=1).mean()), 1.0, places=6)
 
     def test_metrics_and_stats_helpers(self) -> None:
         probs = np.array([[0.9, 0.1], [0.2, 0.8], [0.8, 0.2]])
